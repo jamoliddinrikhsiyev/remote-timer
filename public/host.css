@@ -7,7 +7,7 @@ body { min-height: 100dvh; }
 .conn--on::before { content: '● '; color: #4ade80; }
 .conn--off::before { content: '● '; color: var(--danger); }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; padding: 14px 22px 40px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-items: start; gap: 16px; padding: 14px 22px 40px; }
 .card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22); }
 .card__head { display: flex; gap: 8px; align-items: center; }
@@ -81,3 +81,13 @@ body { min-height: 100dvh; }
 .queue__tools button { border: 0; background: transparent; color: var(--muted); width: 24px; height: 28px; border-radius: 6px; font-size: 14px; }
 .queue__tools button:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 .queue__tools button[data-q='remove']:hover { color: var(--danger); }
+
+.card__name { flex: 1; min-width: 0; background: transparent; border: 0; border-bottom: 1px dashed transparent; outline: 0;
+  font: 700 20px/1.2 var(--font-display); letter-spacing: 0.02em; padding: 2px 0; color: var(--muted); }
+.card__name:focus { border-bottom-color: var(--accent); color: var(--ink); }
+.card__now { text-align: center; font: 700 24px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.02em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }
+.queue__item { grid-template-columns: 30px 1fr 74px auto; }
+.queue__texts { display: grid; gap: 2px; min-width: 0; }
+.queue__texts input + input { font-size: 12px; color: var(--muted); }
+.pair__session { margin: 4px 0 0; font: 700 18px/1.2 var(--font-display); }

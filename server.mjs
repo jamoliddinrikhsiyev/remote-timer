@@ -1,8 +1,8 @@
 /**
  * Remote Timer — timer.dejaswyf.com
  *
- * Хост (/host) создаёт таймеры и управляет ими. Экран (/) подключается к
- * таймеру по одноразовому коду, который хост открывает кнопкой «Подключить
+ * Хост (/host) создаёт сессии (в коде — timer) и управляет ими; в сессии —
+ * очередь таймеров (queue). Экран (/) подключается к сессии по одноразовому коду, который хост открывает кнопкой «Подключить
  * экран»: код живёт, пока открыто окно подключения, и сгорает после первого
  * успешного входа. Хост видит подключённые экраны и может отключить любой.
  *
@@ -89,7 +89,10 @@ function advance(timer, at) {
   return changed
 }
 
-for (const timer of Object.values(state.timers)) ensureQueue(timer)
+for (const timer of Object.values(state.timers)) {
+  ensureQueue(timer)
+  timer.name ??= 'Сессия'
+}
 
 let saveTimer = null
 function save() {
@@ -118,12 +121,13 @@ function displayView(timer) {
   return { id, title, subtitle, durationMs, remainingMs: remaining(timer), running, endsAt, warn, sound, scale, index, autoNext, queue }
 }
 
+/** Для хоста: название сессии (экранам не показывается). */
 function hostView(timer) {
   const displays = Object.entries(state.displays)
     .filter(([, d]) => d.timerId === timer.id)
     .map(([, d]) => ({ id: d.id, name: d.name, connectedAt: d.connectedAt, online: displaySockets.has(d.id) }))
   const pairing = [...pairings.entries()].find(([, p]) => p.timerId === timer.id)
-  return { ...displayView(timer), displays, pairing: pairing ? { code: pairing[0], expiresAt: pairing[1].expiresAt } : null }
+  return { ...displayView(timer), name: timer.name, displays, pairing: pairing ? { code: pairing[0], expiresAt: pairing[1].expiresAt } : null }
 }
 
 function hostTimers(hostId) {
@@ -189,6 +193,7 @@ function hostCommand(hostId, message) {
       state.timers[id] = {
         id,
         hostId,
+        name: `Сессия ${hostTimers(hostId).length + 1}`,
         title: 'TIMER',
         subtitle: '',
         durationMs: 5 * 60 * 1000,
@@ -236,6 +241,7 @@ function hostCommand(hostId, message) {
       if ('title' in message) segment.title = timer.title = clampText(message.title, LIMITS.title)
       if ('subtitle' in message) segment.subtitle = timer.subtitle = clampText(message.subtitle, LIMITS.title)
       if ('autoNext' in message) timer.autoNext = Boolean(message.autoNext)
+      if ('name' in message) timer.name = clampText(message.name, LIMITS.title)
       if ('warn' in message) timer.warn = Boolean(message.warn)
       if ('sound' in message) timer.sound = Boolean(message.sound)
       if ('scale' in message) timer.scale = Math.min(160, Math.max(60, Math.round(Number(message.scale) || 100)))
@@ -263,7 +269,7 @@ function hostCommand(hostId, message) {
     case 'queue-add': {
       if (timer.queue.length >= 50) return
       const last = timer.queue[timer.queue.length - 1]
-      timer.queue.push({ id: newId(), title: clampText(message.title ?? last.title, LIMITS.title), subtitle: '', durationMs: clampMs(message.durationMs ?? last.durationMs) })
+      timer.queue.push({ id: newId(), title: clampText(message.title ?? `TIMER ${timer.queue.length + 1}`, LIMITS.title), subtitle: '', durationMs: clampMs(message.durationMs ?? last.durationMs) })
       break
     }
     case 'queue-update': {

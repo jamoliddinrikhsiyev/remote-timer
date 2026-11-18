@@ -76,7 +76,7 @@ function createCard(id) {
   q('[data-action="toggle"]').addEventListener('click', () => cmd(id, card.timer.running ? 'pause' : 'start'))
   q('[data-action="reset"]').addEventListener('click', () => cmd(id, 'reset'))
   q('[data-action="delete"]').addEventListener('click', () => {
-    if (confirm(`Удалить таймер «${card.timer.title || 'TIMER'}»? Подключённые экраны отключатся.`)) cmd(id, 'delete')
+    if (confirm(`Удалить сессию «${card.timer.name || 'Сессия'}»? Подключённые экраны отключатся.`)) cmd(id, 'delete')
   })
   q('[data-action="pair"]').addEventListener('click', () => openPair(id))
   q('[data-action="prev"]').addEventListener('click', () => cmd(id, 'goto', { index: currentIndex(card) - 1 }))
@@ -87,21 +87,11 @@ function createCard(id) {
   el.querySelectorAll('[data-adjust]').forEach((button) =>
     button.addEventListener('click', () => cmd(id, 'adjust', { deltaMs: Number(button.dataset.adjust) })),
   )
-  el.querySelectorAll('[data-preset]').forEach((button) =>
-    button.addEventListener('click', () => cmd(id, 'set', { durationMs: Number(button.dataset.preset) * 60000 })),
-  )
-  q('[data-duration]').addEventListener('submit', (event) => {
-    event.preventDefault()
-    const minutes = Number(q('[data-min]').value) || 0
-    const seconds = Number(q('[data-sec]').value) || 0
-    const ms = (minutes * 60 + seconds) * 1000
-    if (ms >= 1000) cmd(id, 'set', { durationMs: ms })
-  })
-  // Тексты отправляются с задержкой (пока печатают) и при уходе из поля.
-  for (const field of ['title', 'subtitle']) {
-    const input = q(`[data-field="${field}"]`)
+  // Название сессии — с задержкой, пока печатают, и при уходе из поля.
+  {
+    const input = q('[data-field="name"]')
     let debounce = 0
-    const push = () => cmd(id, 'set', { [field]: input.value })
+    const push = () => cmd(id, 'set', { name: input.value })
     input.addEventListener('input', () => {
       clearTimeout(debounce)
       debounce = setTimeout(push, 400)
@@ -123,15 +113,11 @@ function fillCard(card) {
     const input = q(selector)
     if (document.activeElement !== input && input[prop] !== value) input[prop] = value
   }
-  setIfIdle('[data-field="title"]', timer.title)
-  setIfIdle('[data-field="subtitle"]', timer.subtitle)
+  setIfIdle('[data-field="name"]', timer.name || '')
   setIfIdle('[data-field="warn"]', timer.warn, 'checked')
   setIfIdle('[data-field="sound"]', timer.sound, 'checked')
   setIfIdle('[data-field="scale"]', String(timer.scale))
   q('[data-scale-out]').textContent = `${timer.scale}%`
-  const total = Math.round(timer.durationMs / 1000)
-  setIfIdle('[data-min]', String(Math.floor(total / 60)))
-  setIfIdle('[data-sec]', String(total % 60))
   q('[data-action="toggle"]').textContent = timer.running ? 'Пауза' : 'Старт'
   setIfIdle('[data-field="autoNext"]', timer.autoNext, 'checked')
   fillQueue(card)
@@ -194,6 +180,7 @@ function fillQueue(card) {
     const row = rows.get(segment.id)
     row.num.textContent = String(i + 1)
     if (document.activeElement !== row.title) row.title.value = segment.title
+    if (document.activeElement !== row.subtitle) row.subtitle.value = segment.subtitle || ''
     if (document.activeElement !== row.dur) row.dur.value = formatTime(segment.durationMs)
     row.up.disabled = i === 0
     row.down.disabled = i === timer.queue.length - 1
@@ -207,16 +194,21 @@ function queueRow(card, segmentId) {
   el.className = 'queue__item'
   el.innerHTML =
     '<button class="queue__num" type="button" title="Сделать текущим"></button>' +
-    '<input maxlength="60" placeholder="TIMER" aria-label="Название этапа" />' +
+    '<span class="queue__texts"><input maxlength="60" placeholder="TIMER" aria-label="Название таймера" /><input maxlength="60" placeholder="подпись (необязательно)" aria-label="Подпись" /></span>' +
     '<input class="queue__dur" inputmode="numeric" aria-label="Длительность (мм:сс)" />' +
-    '<span class="queue__tools"><button type="button" data-q="up" title="Выше">▲</button><button type="button" data-q="down" title="Ниже">▼</button><button type="button" data-q="remove" title="Удалить этап">×</button></span>'
-  const [num, title, dur] = [el.querySelector('.queue__num'), el.querySelectorAll('input')[0], el.querySelectorAll('input')[1]]
+    '<span class="queue__tools"><button type="button" data-q="up" title="Выше">▲</button><button type="button" data-q="down" title="Ниже">▼</button><button type="button" data-q="remove" title="Удалить таймер">×</button></span>'
+  const [num, title, subtitle, dur] = [el.querySelector('.queue__num'), ...el.querySelectorAll('input')]
   const index = () => card.timer.queue.findIndex((s) => s.id === segmentId)
   num.addEventListener('click', () => cmd(id, 'goto', { index: index() }))
   let debounce = 0
   title.addEventListener('input', () => {
     clearTimeout(debounce)
     debounce = setTimeout(() => cmd(id, 'queue-update', { segmentId, title: title.value }), 400)
+  })
+  let debounceSub = 0
+  subtitle.addEventListener('input', () => {
+    clearTimeout(debounceSub)
+    debounceSub = setTimeout(() => cmd(id, 'queue-update', { segmentId, subtitle: subtitle.value }), 400)
   })
   dur.addEventListener('change', () => {
     const ms = parseDuration(dur.value)
@@ -230,7 +222,7 @@ function queueRow(card, segmentId) {
   up.addEventListener('click', () => cmd(id, 'queue-move', { segmentId, dir: -1 }))
   down.addEventListener('click', () => cmd(id, 'queue-move', { segmentId, dir: 1 }))
   remove.addEventListener('click', () => cmd(id, 'queue-remove', { segmentId }))
-  return { el, num, title, dur, up, down, remove }
+  return { el, num, title, subtitle, dur, up, down, remove }
 }
 
 // Живое время на карточках.
@@ -252,10 +244,9 @@ function tick() {
         row.el.classList.toggle('is-done', i < current.index)
         i += 1
       }
-      // Заголовок карточки — у текущего этапа (если его сейчас не редактируют).
-      const titleInput = card.q('[data-field="title"]')
-      if (document.activeElement !== titleInput) titleInput.value = current.segment.title
     }
+    const nowText = current.segment.title || 'TIMER'
+    if (card.nowText !== nowText) card.q('[data-now]').textContent = card.nowText = nowText
     if (text !== card.lastText) {
       card.q('[data-time]').textContent = text
       card.lastText = text
@@ -273,6 +264,7 @@ tick()
 
 function openPair(timerId) {
   pairTimerId = timerId
+  $('pairSession').textContent = timers.find((t) => t.id === timerId)?.name || ''
   $('pairDone').hidden = true
   $('pairCode').textContent = '——————'
   cmd(timerId, 'pair-open')

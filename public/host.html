@@ -13,11 +13,11 @@
   <header class="top">
     <div>
       <h1 class="top__title">Remote Timer</h1>
-      <p class="top__hint">Экраны открывают <b id="siteHost">timer.dejaswyf.com</b> и вводят код подключения</p>
+      <p class="top__hint">Экраны открывают <b id="siteHost">timer.dejaswyf.com</b> и вводят код подключения к сессии</p>
     </div>
     <div class="top__right">
       <span id="conn" class="conn">…</span>
-      <button id="addTimer" class="btn btn--primary" type="button">+ Таймер</button>
+      <button id="addTimer" class="btn btn--primary" type="button">+ Сессия</button>
     </div>
   </header>
 
@@ -26,10 +26,10 @@
   <template id="cardTemplate">
     <section class="card">
       <div class="card__head">
-        <input class="card__title" data-field="title" maxlength="60" placeholder="TIMER" aria-label="Заголовок" />
-        <button class="icon danger" data-action="delete" type="button" title="Удалить таймер" aria-label="Удалить таймер">×</button>
+        <input class="card__name" data-field="name" maxlength="60" placeholder="Сессия" aria-label="Название сессии" />
+        <button class="icon danger" data-action="delete" type="button" title="Удалить сессию" aria-label="Удалить сессию">×</button>
       </div>
-      <input class="card__subtitle" data-field="subtitle" maxlength="60" placeholder="Подпись внизу (необязательно)" aria-label="Подпись" />
+      <div class="card__now" data-now>TIMER</div>
       <div class="card__time" data-time>00:00</div>
       <div class="row">
         <button class="btn btn--primary btn--wide" data-action="toggle" type="button">Старт</button>
@@ -42,36 +42,22 @@
         <button class="btn btn--ghost" data-adjust="60000" type="button">+1 мин</button>
       </div>
       <div class="row">
-        <button class="btn btn--ghost" data-action="prev" type="button">← Этап</button>
+        <button class="btn btn--ghost" data-action="prev" type="button">← Таймер</button>
         <button class="btn btn--ghost" data-action="restart" type="button">С начала</button>
-        <button class="btn btn--ghost" data-action="next" type="button">Этап →</button>
+        <button class="btn btn--ghost" data-action="next" type="button">Таймер →</button>
       </div>
       <div class="queue">
         <div class="queue__head">
-          <span>Очередь · этап <b data-step>1 из 1</b></span>
-          <label class="check check--inline"><input type="checkbox" data-field="autoNext" /> Автозапуск следующего</label>
+          <span>Таймеры сессии · <b data-step>1 из 1</b></span>
+          <label class="check check--inline"><input type="checkbox" data-field="autoNext" /> Следующий запускается сам</label>
         </div>
         <ol class="queue__list" data-queue></ol>
-        <button class="btn btn--small" data-action="queue-add" type="button">+ Этап</button>
+        <button class="btn btn--small" data-action="queue-add" type="button">+ Таймер</button>
       </div>
       <details class="card__settings">
-        <summary>Длительность текущего этапа и вид</summary>
-        <form class="duration" data-duration>
-          <label><input type="number" min="0" max="5999" inputmode="numeric" data-min /> <span>мин</span></label>
-          <span class="colon">:</span>
-          <label><input type="number" min="0" max="59" inputmode="numeric" data-sec /> <span>сек</span></label>
-          <button class="btn" type="submit">Задать</button>
-        </form>
-        <div class="presets">
-          <button type="button" data-preset="1">1 мин</button>
-          <button type="button" data-preset="3">3</button>
-          <button type="button" data-preset="5">5</button>
-          <button type="button" data-preset="10">10</button>
-          <button type="button" data-preset="15">15</button>
-          <button type="button" data-preset="30">30</button>
-        </div>
+        <summary>Вид на экранах</summary>
         <label class="check"><input type="checkbox" data-field="warn" /> Последние 10 секунд — красным</label>
-        <label class="check"><input type="checkbox" data-field="sound" /> Звуковой сигнал в конце</label>
+        <label class="check"><input type="checkbox" data-field="sound" /> Звуковой сигнал в конце и при смене таймера</label>
         <label class="range">Размер цифр <output data-scale-out>100%</output>
           <input type="range" min="60" max="160" step="5" data-field="scale" />
         </label>
@@ -87,7 +73,8 @@
   </template>
 
   <dialog id="pairDialog" class="pair">
-    <p class="pair__label">Код для подключения экрана</p>
+    <p class="pair__label">Код подключения к сессии</p>
+    <p class="pair__session" id="pairSession"></p>
     <div class="pair__code" id="pairCode">——————</div>
     <p class="pair__hint">Откройте <b id="pairSite">timer.dejaswyf.com</b> на экране и введите код.<br />Код одноразовый и сгорит, когда закроете это окно.</p>
     <p class="pair__done" id="pairDone" hidden>Экран подключён ✓</p>
