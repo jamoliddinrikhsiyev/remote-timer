@@ -23,8 +23,8 @@
 .stage__subtitle { bottom: 6%; transform: translateX(-50%); font-weight: 500; font-size: clamp(20px, 4.2vh, 57px); max-width: 95%; }
 .stage--urgent .stage__time, .stage--ended .stage__time { color: var(--danger); }
 .stage--paused .stage__time { opacity: 0.55; }
-.stage__ended { position: absolute; left: 50%; top: 72%; transform: translate(-50%, -50%);
-  font: 700 clamp(14px, 2.6vh, 32px)/1.1 var(--font-display); letter-spacing: 0.14em; color: var(--danger); }
+.stage__ended { position: absolute; left: 50%; top: 72%; transform: translate(-50%, -50%); white-space: nowrap;
+  font: 700 clamp(18px, 3.6vh, 44px)/1.1 var(--font-display); letter-spacing: 0.14em; color: #fff; text-shadow: 0 1px 12px #082440; }
 
 .status { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px;
   background: rgba(5, 19, 37, 0.8); color: var(--muted); font-size: 13px; z-index: 5; }

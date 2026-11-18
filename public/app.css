@@ -18,7 +18,8 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
-body { background: radial-gradient(ellipse at 50% 30%, var(--bg-2) 0%, var(--bg) 70%); }
+/* Фон — как в исходном таймере (размытый сине-голубой градиент с зерном). */
+body { background: #1a4870 url('/bg.jpg?v=__V__') center center / cover no-repeat fixed; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }

@@ -381,6 +381,7 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.txt': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
@@ -393,7 +394,7 @@ const ROUTES = { '/': 'index.html', '/host': 'host.html' }
  */
 const VERSION = (() => {
   const h = createHash('sha256')
-  for (const file of ['index.html', 'host.html', 'app.css', 'display.css', 'host.css', 'common.js', 'display.js', 'host.js']) {
+  for (const file of ['index.html', 'host.html', 'app.css', 'display.css', 'host.css', 'common.js', 'display.js', 'host.js', 'bg.jpg']) {
     if (existsSync(join(PUBLIC, file))) h.update(readFileSync(join(PUBLIC, file)))
   }
   return h.digest('hex').slice(0, 10)
@@ -410,7 +411,7 @@ const server = createServer((req, res) => {
   const type = TYPES[extname(path)] ?? 'application/octet-stream'
   res.writeHead(200, {
     'Content-Type': type,
-    'Cache-Control': type.startsWith('font/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+    'Cache-Control': type.startsWith('font/') || type.startsWith('image/') ? 'public, max-age=31536000, immutable' : 'no-cache',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
   })

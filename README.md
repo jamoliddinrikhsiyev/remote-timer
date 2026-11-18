@@ -9,4 +9,4 @@
 
 Устройство: `server.mjs` (Node, `ws`) — HTTP-статика из `public/` и WebSocket `/ws`. Время ведёт сервер (момент окончания `endsAt`), экраны считают остаток сами с поправкой часов по ping. Состояние — `data/state.json` (токены хранятся только хешами). Ограничения: 30 таймеров на хоста, 10 экранов на таймер, 20 попыток кода за 10 минут с одного IP, код живёт до 15 минут.
 
-Сервер: pm2 `remote-timer` (127.0.0.1:8140), nginx `deploy/nginx-timer.conf`, сертификат certbot. Шрифт — Oswald (SIL OFL, `public/fonts/OFL-Oswald.txt`).
+Сервер: pm2 `remote-timer` (127.0.0.1:8140), nginx `deploy/nginx-timer.conf`, сертификат certbot. Шрифт — Oswald (SIL OFL, `public/fonts/OFL-Oswald.txt`). Фон `public/bg.jpg` — из исходного файла таймера владельца.
