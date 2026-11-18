@@ -33,3 +33,11 @@
   .stage__title { top: 13%; font-size: clamp(25px, 9vh, 110px); }
   .stage__time { font-size: min(40vh, 27vw); }
 }
+
+.stage__menu { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; z-index: 4;
+  opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity 0.2s, transform 0.2s; }
+.stage--menu .stage__menu { opacity: 1; transform: none; pointer-events: auto; }
+.stage--menu { cursor: default; }
+.stage__menu button { border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 650;
+  background: rgba(5, 19, 37, 0.74); color: #e9f5ff; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.stage__menu button.danger { color: #ffb4b4; }

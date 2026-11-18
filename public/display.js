@@ -42,11 +42,12 @@ function onMessage(message) {
       break
     case 'kicked':
     case 'deleted':
+    case 'left':
       token = ''
       localStorage.removeItem(TOKEN_KEY)
       timer = null
       showJoin()
-      showStatus(message.t === 'kicked' ? 'Хост отключил этот экран' : 'Таймер удалён', 4000)
+      showStatus(message.t === 'kicked' ? 'Хост отключил этот экран' : message.t === 'left' ? 'Экран отключён от сессии' : 'Сессия удалена', 4000)
       break
     case 'offline':
       if (timer) showStatus('Нет связи — переподключаемся…')
@@ -131,12 +132,34 @@ function deviceName() {
   return 'Экран'
 }
 
-// ——— Полный экран по нажатию, экран не гаснет ———
-$('stage').addEventListener('click', () => {
+// ——— Меню экрана: появляется по касанию или движению мыши, само прячется ———
+let menuTimer = 0
+function showMenu() {
+  $('stage').classList.add('stage--menu')
+  clearTimeout(menuTimer)
+  menuTimer = setTimeout(() => $('stage').classList.remove('stage--menu'), 3000)
+}
+$('stage').addEventListener('pointerdown', () => {
   primeAudio()
-  const el = document.documentElement
-  if (!document.fullscreenElement) el.requestFullscreen?.().catch(() => {})
+  showMenu()
+})
+$('stage').addEventListener('pointermove', (event) => event.pointerType === 'mouse' && showMenu())
+$('fullscreenBtn').addEventListener('click', (event) => {
+  event.stopPropagation()
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {})
   else document.exitFullscreen?.()
+  showMenu()
+})
+$('leaveBtn').addEventListener('click', (event) => {
+  event.stopPropagation()
+  if (!confirm('Отключить этот экран от сессии? Чтобы подключиться снова, понадобится новый код.')) return showMenu()
+  link.send({ t: 'leave' })
+  // Не ждём сервер: экран сразу возвращается к вводу кода.
+  token = ''
+  localStorage.removeItem(TOKEN_KEY)
+  timer = null
+  showJoin()
+  showStatus('Экран отключён от сессии', 4000)
 })
 
 async function requestWakeLock() {

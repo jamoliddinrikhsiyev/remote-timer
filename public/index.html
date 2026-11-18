@@ -26,6 +26,11 @@
     <div class="stage__time" id="time" role="timer">00:00</div>
     <p class="stage__subtitle" id="subtitle"></p>
     <div class="stage__ended" id="ended" hidden>TIME’S UP</div>
+    <!-- Появляются на 3 секунды по касанию или движению мыши -->
+    <nav class="stage__menu" id="menu" aria-label="Экран">
+      <button type="button" id="fullscreenBtn">Полный экран</button>
+      <button type="button" id="leaveBtn" class="danger">Отключиться</button>
+    </nav>
   </main>
 
   <div id="status" class="status" hidden></div>

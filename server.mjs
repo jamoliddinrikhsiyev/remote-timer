@@ -468,6 +468,17 @@ wss.on('connection', (socket, req) => {
 
     if (message.t === 'pair') return tryPair(socket, ip, message.code, message.name)
 
+    // Экран сам отключается от сессии.
+    if (message.t === 'leave' && socket.displayId) {
+      const entry = Object.entries(state.displays).find(([, d]) => d.id === socket.displayId)
+      if (!entry) return
+      const timer = state.timers[entry[1].timerId]
+      dropDisplay(entry[0], 'left')
+      save()
+      if (timer) pushHost(timer.hostId)
+      return
+    }
+
     if (message.t === 'cmd' && socket.hostId) return hostCommand(socket.hostId, message)
   })
 
