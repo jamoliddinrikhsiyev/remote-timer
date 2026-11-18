@@ -387,6 +387,18 @@ const TYPES = {
 }
 const ROUTES = { '/': 'index.html', '/host': 'host.html' }
 
+/**
+ * Версия файлов: Cloudflare держит .js/.css в кэше браузера до 4 часов, поэтому
+ * ссылки на них в HTML/JS идут с ?v=<хеш содержимого> (метка __V__ в исходниках).
+ */
+const VERSION = (() => {
+  const h = createHash('sha256')
+  for (const file of ['index.html', 'host.html', 'app.css', 'display.css', 'host.css', 'common.js', 'display.js', 'host.js']) {
+    if (existsSync(join(PUBLIC, file))) h.update(readFileSync(join(PUBLIC, file)))
+  }
+  return h.digest('hex').slice(0, 10)
+})()
+
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x')
   const file = ROUTES[url.pathname] ?? url.pathname.slice(1)
@@ -402,7 +414,8 @@ const server = createServer((req, res) => {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
   })
-  res.end(readFileSync(path))
+  const body = readFileSync(path)
+  res.end(/\.(html|js|css)$/.test(path) ? body.toString('utf8').replaceAll('__V__', VERSION) : body)
 })
 
 // ——— WebSocket ———

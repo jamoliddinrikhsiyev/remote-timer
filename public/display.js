@@ -4,7 +4,7 @@
  * обрыва связи или перезагрузки экран вернулся к своему таймеру сам —
  * пока хост его не отключит.
  */
-import { beep, connect, formatTime, primeAudio, resolve } from '/common.js'
+import { beep, connect, formatTime, primeAudio, resolve } from '/common.js?v=__V__'
 
 const $ = (id) => document.getElementById(id)
 const TOKEN_KEY = 'remote-timer.display'

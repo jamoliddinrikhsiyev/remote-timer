@@ -2,7 +2,7 @@
  * Панель хоста: таймеры, управление, подключение и отключение экранов.
  * Токен хоста хранится в этом браузере — по нему сервер узнаёт «свои» таймеры.
  */
-import { connect, formatTime, resolve } from '/common.js'
+import { connect, formatTime, resolve } from '/common.js?v=__V__'
 
 const $ = (id) => document.getElementById(id)
 const TOKEN_KEY = 'remote-timer.host'
