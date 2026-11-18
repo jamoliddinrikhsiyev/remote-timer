@@ -41,8 +41,21 @@
         <button class="btn btn--ghost" data-adjust="10000" type="button">+10 с</button>
         <button class="btn btn--ghost" data-adjust="60000" type="button">+1 мин</button>
       </div>
+      <div class="row">
+        <button class="btn btn--ghost" data-action="prev" type="button">← Этап</button>
+        <button class="btn btn--ghost" data-action="restart" type="button">С начала</button>
+        <button class="btn btn--ghost" data-action="next" type="button">Этап →</button>
+      </div>
+      <div class="queue">
+        <div class="queue__head">
+          <span>Очередь · этап <b data-step>1 из 1</b></span>
+          <label class="check check--inline"><input type="checkbox" data-field="autoNext" /> Автозапуск следующего</label>
+        </div>
+        <ol class="queue__list" data-queue></ol>
+        <button class="btn btn--small" data-action="queue-add" type="button">+ Этап</button>
+      </div>
       <details class="card__settings">
-        <summary>Длительность и вид</summary>
+        <summary>Длительность текущего этапа и вид</summary>
         <form class="duration" data-duration>
           <label><input type="number" min="0" max="5999" inputmode="numeric" data-min /> <span>мин</span></label>
           <span class="colon">:</span>

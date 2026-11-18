@@ -50,6 +50,47 @@ if (existsSync(STATE_FILE)) {
   }
 }
 
+/**
+ * Очередь этапов: у таймера список queue [{ id, title, subtitle, durationMs }]
+ * и номер текущего этапа index. Поля title/subtitle/durationMs таймера —
+ * копия текущего этапа. С autoNext по окончании этапа сразу стартует следующий.
+ */
+function ensureQueue(timer) {
+  if (!Array.isArray(timer.queue) || !timer.queue.length) {
+    timer.queue = [{ id: newId(), title: timer.title ?? 'TIMER', subtitle: timer.subtitle ?? '', durationMs: timer.durationMs ?? 300000 }]
+    timer.index = 0
+  }
+  if (typeof timer.autoNext !== 'boolean') timer.autoNext = true
+  timer.index = Math.min(Math.max(0, timer.index ?? 0), timer.queue.length - 1)
+  return timer
+}
+
+function applySegment(timer, index) {
+  const segment = timer.queue[index]
+  timer.index = index
+  timer.title = segment.title
+  timer.subtitle = segment.subtitle
+  timer.durationMs = segment.durationMs
+}
+
+/** Запущенный таймер прошёл конец этапа: следующий этап (без паузы) или остановка. */
+function advance(timer, at) {
+  let changed = false
+  while (timer.running && timer.endsAt <= at) {
+    changed = true
+    if (timer.autoNext && timer.index < timer.queue.length - 1) {
+      applySegment(timer, timer.index + 1)
+      timer.endsAt += timer.durationMs
+    } else {
+      timer.running = false
+      timer.remainingMs = 0
+    }
+  }
+  return changed
+}
+
+for (const timer of Object.values(state.timers)) ensureQueue(timer)
+
 let saveTimer = null
 function save() {
   clearTimeout(saveTimer)
@@ -72,8 +113,9 @@ function remaining(timer, at = now()) {
 }
 
 function displayView(timer) {
-  const { id, title, subtitle, durationMs, running, endsAt, warn, sound, scale } = timer
-  return { id, title, subtitle, durationMs, remainingMs: remaining(timer), running, endsAt, warn, sound, scale }
+  const { id, title, subtitle, durationMs, running, endsAt, warn, sound, scale, index, autoNext } = timer
+  const queue = timer.queue.map(({ id, title, subtitle, durationMs }) => ({ id, title, subtitle, durationMs }))
+  return { id, title, subtitle, durationMs, remainingMs: remaining(timer), running, endsAt, warn, sound, scale, index, autoNext, queue }
 }
 
 function hostView(timer) {
@@ -158,6 +200,7 @@ function hostCommand(hostId, message) {
         scale: 100,
         createdAt: at,
       }
+      ensureQueue(state.timers[id])
       save()
       return pushHost(hostId)
     }
@@ -189,17 +232,82 @@ function hostCommand(hostId, message) {
       break
     }
     case 'set': {
-      if ('title' in message) timer.title = clampText(message.title, LIMITS.title)
-      if ('subtitle' in message) timer.subtitle = clampText(message.subtitle, LIMITS.title)
+      const segment = timer.queue[timer.index]
+      if ('title' in message) segment.title = timer.title = clampText(message.title, LIMITS.title)
+      if ('subtitle' in message) segment.subtitle = timer.subtitle = clampText(message.subtitle, LIMITS.title)
+      if ('autoNext' in message) timer.autoNext = Boolean(message.autoNext)
       if ('warn' in message) timer.warn = Boolean(message.warn)
       if ('sound' in message) timer.sound = Boolean(message.sound)
       if ('scale' in message) timer.scale = Math.min(160, Math.max(60, Math.round(Number(message.scale) || 100)))
       if ('durationMs' in message) {
-        timer.durationMs = clampMs(message.durationMs)
+        segment.durationMs = timer.durationMs = clampMs(message.durationMs)
         // Новая длительность — таймер сбрасывается на неё.
         timer.running = false
         timer.remainingMs = timer.durationMs
       }
+      break
+    }
+    case 'reset-all':
+      applySegment(timer, 0)
+      timer.running = false
+      timer.remainingMs = timer.durationMs
+      break
+    case 'goto': {
+      const index = Math.round(Number(message.index))
+      if (!(index >= 0 && index < timer.queue.length)) return
+      applySegment(timer, index)
+      timer.remainingMs = timer.durationMs
+      if (timer.running) timer.endsAt = at + timer.durationMs
+      break
+    }
+    case 'queue-add': {
+      if (timer.queue.length >= 50) return
+      const last = timer.queue[timer.queue.length - 1]
+      timer.queue.push({ id: newId(), title: clampText(message.title ?? last.title, LIMITS.title), subtitle: '', durationMs: clampMs(message.durationMs ?? last.durationMs) })
+      break
+    }
+    case 'queue-update': {
+      const index = timer.queue.findIndex((segment) => segment.id === message.segmentId)
+      if (index < 0) return
+      const segment = timer.queue[index]
+      if ('title' in message) segment.title = clampText(message.title, LIMITS.title)
+      if ('subtitle' in message) segment.subtitle = clampText(message.subtitle, LIMITS.title)
+      if ('durationMs' in message) {
+        const next = clampMs(message.durationMs)
+        if (index === timer.index) {
+          // Текущий этап: запущен — сдвигаем конец, стоит — остаток на новую длительность.
+          if (timer.running) timer.endsAt = Math.max(at, timer.endsAt + next - segment.durationMs)
+          else timer.remainingMs = next
+        }
+        segment.durationMs = next
+      }
+      if (index === timer.index) {
+        timer.title = segment.title
+        timer.subtitle = segment.subtitle
+        timer.durationMs = segment.durationMs
+      }
+      break
+    }
+    case 'queue-remove': {
+      if (timer.queue.length <= 1) return
+      const index = timer.queue.findIndex((segment) => segment.id === message.segmentId)
+      if (index < 0) return
+      timer.queue.splice(index, 1)
+      if (index < timer.index) timer.index -= 1
+      else if (index === timer.index) {
+        applySegment(timer, Math.min(index, timer.queue.length - 1))
+        timer.running = false
+        timer.remainingMs = timer.durationMs
+      }
+      break
+    }
+    case 'queue-move': {
+      const index = timer.queue.findIndex((segment) => segment.id === message.segmentId)
+      const target = index + (Number(message.dir) < 0 ? -1 : 1)
+      if (index < 0 || target < 0 || target >= timer.queue.length) return
+      const currentId = timer.queue[timer.index].id
+      ;[timer.queue[index], timer.queue[target]] = [timer.queue[target], timer.queue[index]]
+      timer.index = timer.queue.findIndex((segment) => segment.id === currentId)
       break
     }
     case 'pair-open': {
@@ -378,9 +486,7 @@ setInterval(() => {
 setInterval(() => {
   const at = now()
   for (const timer of Object.values(state.timers)) {
-    if (timer.running && timer.endsAt <= at) {
-      timer.running = false
-      timer.remainingMs = 0
+    if (timer.running && timer.endsAt <= at && advance(timer, at)) {
       save()
       pushTimer(timer)
     }

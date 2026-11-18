@@ -2,7 +2,7 @@
  * Панель хоста: таймеры, управление, подключение и отключение экранов.
  * Токен хоста хранится в этом браузере — по нему сервер узнаёт «свои» таймеры.
  */
-import { connect, formatTime, remainingNow } from '/common.js'
+import { connect, formatTime, resolve } from '/common.js'
 
 const $ = (id) => document.getElementById(id)
 const TOKEN_KEY = 'remote-timer.host'
@@ -79,6 +79,11 @@ function createCard(id) {
     if (confirm(`Удалить таймер «${card.timer.title || 'TIMER'}»? Подключённые экраны отключатся.`)) cmd(id, 'delete')
   })
   q('[data-action="pair"]').addEventListener('click', () => openPair(id))
+  q('[data-action="prev"]').addEventListener('click', () => cmd(id, 'goto', { index: currentIndex(card) - 1 }))
+  q('[data-action="next"]').addEventListener('click', () => cmd(id, 'goto', { index: currentIndex(card) + 1 }))
+  q('[data-action="restart"]').addEventListener('click', () => cmd(id, 'reset-all'))
+  q('[data-action="queue-add"]').addEventListener('click', () => cmd(id, 'queue-add'))
+  card.rows = new Map()
   el.querySelectorAll('[data-adjust]').forEach((button) =>
     button.addEventListener('click', () => cmd(id, 'adjust', { deltaMs: Number(button.dataset.adjust) })),
   )
@@ -103,7 +108,7 @@ function createCard(id) {
     })
     input.addEventListener('change', push)
   }
-  for (const field of ['warn', 'sound']) {
+  for (const field of ['warn', 'sound', 'autoNext']) {
     q(`[data-field="${field}"]`).addEventListener('change', (event) => cmd(id, 'set', { [field]: event.target.checked }))
   }
   const scale = q('[data-field="scale"]')
@@ -128,6 +133,8 @@ function fillCard(card) {
   setIfIdle('[data-min]', String(Math.floor(total / 60)))
   setIfIdle('[data-sec]', String(total % 60))
   q('[data-action="toggle"]').textContent = timer.running ? 'Пауза' : 'Старт'
+  setIfIdle('[data-field="autoNext"]', timer.autoNext, 'checked')
+  fillQueue(card)
 
   const list = q('[data-screens]')
   list.replaceChildren()
@@ -154,21 +161,108 @@ function fillCard(card) {
   }
 }
 
+/** Номер этапа «сейчас» (с учётом автоперехода, который сервер ещё не прислал). */
+function currentIndex(card) {
+  return resolve(card.timer, link.offset).index
+}
+
+/** «5» → 5 мин, «5:30» → 5 мин 30 с, «1:05:00» → 1 ч 5 мин. */
+function parseDuration(text) {
+  const parts = String(text).trim().split(':').map((p) => Number(p))
+  if (!parts.length || parts.some((n) => !Number.isFinite(n) || n < 0)) return 0
+  const [a, b, c] = parts
+  const seconds = parts.length === 1 ? a * 60 : parts.length === 2 ? a * 60 + b : a * 3600 + b * 60 + c
+  return Math.round(seconds * 1000)
+}
+
+function fillQueue(card) {
+  const { timer, q, rows } = card
+  const list = q('[data-queue]')
+  const ids = timer.queue.map((s) => s.id)
+  // Порядок поменялся — пересобираем список, иначе обновляем на месте.
+  if (ids.join() !== [...rows.keys()].join()) {
+    rows.clear()
+    list.replaceChildren()
+    card.shownIndex = -1
+    timer.queue.forEach((segment) => {
+      const row = queueRow(card, segment.id)
+      rows.set(segment.id, row)
+      list.append(row.el)
+    })
+  }
+  timer.queue.forEach((segment, i) => {
+    const row = rows.get(segment.id)
+    row.num.textContent = String(i + 1)
+    if (document.activeElement !== row.title) row.title.value = segment.title
+    if (document.activeElement !== row.dur) row.dur.value = formatTime(segment.durationMs)
+    row.up.disabled = i === 0
+    row.down.disabled = i === timer.queue.length - 1
+    row.remove.disabled = timer.queue.length === 1
+  })
+}
+
+function queueRow(card, segmentId) {
+  const id = card.timer.id
+  const el = document.createElement('li')
+  el.className = 'queue__item'
+  el.innerHTML =
+    '<button class="queue__num" type="button" title="Сделать текущим"></button>' +
+    '<input maxlength="60" placeholder="TIMER" aria-label="Название этапа" />' +
+    '<input class="queue__dur" inputmode="numeric" aria-label="Длительность (мм:сс)" />' +
+    '<span class="queue__tools"><button type="button" data-q="up" title="Выше">▲</button><button type="button" data-q="down" title="Ниже">▼</button><button type="button" data-q="remove" title="Удалить этап">×</button></span>'
+  const [num, title, dur] = [el.querySelector('.queue__num'), el.querySelectorAll('input')[0], el.querySelectorAll('input')[1]]
+  const index = () => card.timer.queue.findIndex((s) => s.id === segmentId)
+  num.addEventListener('click', () => cmd(id, 'goto', { index: index() }))
+  let debounce = 0
+  title.addEventListener('input', () => {
+    clearTimeout(debounce)
+    debounce = setTimeout(() => cmd(id, 'queue-update', { segmentId, title: title.value }), 400)
+  })
+  dur.addEventListener('change', () => {
+    const ms = parseDuration(dur.value)
+    if (ms >= 1000) cmd(id, 'queue-update', { segmentId, durationMs: ms })
+    else dur.value = formatTime(card.timer.queue[index()]?.durationMs ?? 0)
+  })
+  dur.addEventListener('keydown', (event) => event.key === 'Enter' && dur.blur())
+  const up = el.querySelector('[data-q="up"]')
+  const down = el.querySelector('[data-q="down"]')
+  const remove = el.querySelector('[data-q="remove"]')
+  up.addEventListener('click', () => cmd(id, 'queue-move', { segmentId, dir: -1 }))
+  down.addEventListener('click', () => cmd(id, 'queue-move', { segmentId, dir: 1 }))
+  remove.addEventListener('click', () => cmd(id, 'queue-remove', { segmentId }))
+  return { el, num, title, dur, up, down, remove }
+}
+
 // Живое время на карточках.
 function tick() {
   requestAnimationFrame(tick)
   for (const card of cards.values()) {
     const timer = card.timer
     if (!timer) continue
-    const ms = remainingNow(timer, link.offset)
+    const current = resolve(timer, link.offset)
+    const ms = current.remainingMs
     const text = formatTime(ms)
+    if (card.shownIndex !== current.index || card.shownCount !== current.count) {
+      card.shownIndex = current.index
+      card.shownCount = current.count
+      card.q('[data-step]').textContent = `${current.index + 1} из ${current.count}`
+      let i = 0
+      for (const row of card.rows.values()) {
+        row.el.classList.toggle('is-current', i === current.index)
+        row.el.classList.toggle('is-done', i < current.index)
+        i += 1
+      }
+      // Заголовок карточки — у текущего этапа (если его сейчас не редактируют).
+      const titleInput = card.q('[data-field="title"]')
+      if (document.activeElement !== titleInput) titleInput.value = current.segment.title
+    }
     if (text !== card.lastText) {
       card.q('[data-time]').textContent = text
       card.lastText = text
     }
     const ended = ms === 0
     card.el.classList.toggle('card--running', timer.running && !ended)
-    card.el.classList.toggle('card--paused', !timer.running && !ended && ms < timer.durationMs)
+    card.el.classList.toggle('card--paused', !timer.running && !ended && ms < current.segment.durationMs)
     card.el.classList.toggle('card--ended', ended)
     card.el.classList.toggle('card--urgent', !ended && timer.warn && ms <= 10000)
   }

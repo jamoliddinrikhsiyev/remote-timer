@@ -100,3 +100,21 @@ export function primeAudio() {
     /* ignore */
   }
 }
+
+/**
+ * Текущий этап очереди с учётом автоперехода: экран и хост сами «переходят»
+ * к следующему этапу ровно в момент окончания, не дожидаясь сервера.
+ */
+export function resolve(timer, offset) {
+  if (!timer) return null
+  const queue = timer.queue?.length ? timer.queue : [{ id: 'one', title: timer.title, subtitle: timer.subtitle, durationMs: timer.durationMs }]
+  let index = Math.min(timer.index ?? 0, queue.length - 1)
+  if (!timer.running) return { index, segment: queue[index], remainingMs: timer.remainingMs, count: queue.length }
+  const at = Date.now() + offset
+  let endsAt = timer.endsAt
+  while (endsAt <= at && timer.autoNext && index < queue.length - 1) {
+    index += 1
+    endsAt += queue[index].durationMs
+  }
+  return { index, segment: queue[index], remainingMs: Math.max(0, endsAt - at), count: queue.length }
+}

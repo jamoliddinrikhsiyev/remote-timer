@@ -4,7 +4,7 @@
  * обрыва связи или перезагрузки экран вернулся к своему таймеру сам —
  * пока хост его не отключит.
  */
-import { beep, connect, formatTime, primeAudio, remainingNow } from '/common.js'
+import { beep, connect, formatTime, primeAudio, resolve } from '/common.js'
 
 const $ = (id) => document.getElementById(id)
 const TOKEN_KEY = 'remote-timer.display'
@@ -12,6 +12,7 @@ let token = localStorage.getItem(TOKEN_KEY) || ''
 let timer = null
 let lastText = ''
 let endedBeeped = false
+let shownIndex = -1
 let wakeLock = null
 
 const link = connect(onMessage, () => link.send({ t: 'hello', role: 'display', token }))
@@ -61,14 +62,13 @@ function showJoin() {
 }
 
 function setTimer(next) {
-  const wasEnded = timer && remainingNow(timer, link.offset) === 0
+  const wasEnded = timer && resolve(timer, link.offset).remainingMs === 0
   timer = next
-  if (!wasEnded) endedBeeped = remainingNow(timer, link.offset) === 0
+  if (!wasEnded) endedBeeped = resolve(timer, link.offset).remainingMs === 0
   hideStatus()
   $('join').hidden = true
   $('stage').hidden = false
-  $('title').textContent = timer.title || ''
-  $('subtitle').textContent = timer.subtitle || ''
+  shownIndex = -1
   $('stage').style.setProperty('--scale', String((timer.scale || 100) / 100))
   requestWakeLock()
   render()
@@ -77,18 +77,26 @@ function setTimer(next) {
 function render() {
   requestAnimationFrame(render)
   if (!timer || $('stage').hidden) return
-  const ms = remainingNow(timer, link.offset)
+  const current = resolve(timer, link.offset)
+  const ms = current.remainingMs
+  // Новый этап очереди: свои заголовок и подпись; сигнал о переходе.
+  if (current.index !== shownIndex) {
+    if (shownIndex >= 0 && timer.running && timer.sound && current.index > shownIndex) beep()
+    shownIndex = current.index
+    $('title').textContent = current.segment.title || ''
+    $('subtitle').textContent = current.segment.subtitle || ''
+  }
   const text = formatTime(ms)
   if (text !== lastText) {
     $('time').textContent = text
-    document.title = `${text} · ${timer.title || 'TIMER'}`
+    document.title = `${text} · ${current.segment.title || 'TIMER'}`
     lastText = text
   }
   const ended = ms === 0
   const stage = $('stage')
   stage.classList.toggle('stage--ended', ended)
   stage.classList.toggle('stage--urgent', !ended && timer.warn && ms <= 10000)
-  stage.classList.toggle('stage--paused', !timer.running && !ended && ms < timer.durationMs)
+  stage.classList.toggle('stage--paused', !timer.running && !ended && ms < current.segment.durationMs)
   $('ended').hidden = !ended
   if (ended && !endedBeeped) {
     endedBeeped = true
