@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b2747" />
+  <meta name="robots" content="noindex" />
+  <title>Remote Timer — управление</title>
+  <link rel="stylesheet" href="/app.css" />
+  <link rel="stylesheet" href="/host.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1 class="top__title">Remote Timer</h1>
+      <p class="top__hint">Экраны открывают <b id="siteHost">timer.dejaswyf.com</b> и вводят код подключения</p>
+    </div>
+    <div class="top__right">
+      <span id="conn" class="conn">…</span>
+      <button id="addTimer" class="btn btn--primary" type="button">+ Таймер</button>
+    </div>
+  </header>
+
+  <main id="timers" class="grid"></main>
+
+  <template id="cardTemplate">
+    <section class="card">
+      <div class="card__head">
+        <input class="card__title" data-field="title" maxlength="60" placeholder="TIMER" aria-label="Заголовок" />
+        <button class="icon danger" data-action="delete" type="button" title="Удалить таймер" aria-label="Удалить таймер">×</button>
+      </div>
+      <input class="card__subtitle" data-field="subtitle" maxlength="60" placeholder="Подпись внизу (необязательно)" aria-label="Подпись" />
+      <div class="card__time" data-time>00:00</div>
+      <div class="row">
+        <button class="btn btn--primary btn--wide" data-action="toggle" type="button">Старт</button>
+        <button class="btn" data-action="reset" type="button">Сброс</button>
+      </div>
+      <div class="row">
+        <button class="btn btn--ghost" data-adjust="-60000" type="button">−1 мин</button>
+        <button class="btn btn--ghost" data-adjust="-10000" type="button">−10 с</button>
+        <button class="btn btn--ghost" data-adjust="10000" type="button">+10 с</button>
+        <button class="btn btn--ghost" data-adjust="60000" type="button">+1 мин</button>
+      </div>
+      <details class="card__settings">
+        <summary>Длительность и вид</summary>
+        <form class="duration" data-duration>
+          <label><input type="number" min="0" max="5999" inputmode="numeric" data-min /> <span>мин</span></label>
+          <span class="colon">:</span>
+          <label><input type="number" min="0" max="59" inputmode="numeric" data-sec /> <span>сек</span></label>
+          <button class="btn" type="submit">Задать</button>
+        </form>
+        <div class="presets">
+          <button type="button" data-preset="1">1 мин</button>
+          <button type="button" data-preset="3">3</button>
+          <button type="button" data-preset="5">5</button>
+          <button type="button" data-preset="10">10</button>
+          <button type="button" data-preset="15">15</button>
+          <button type="button" data-preset="30">30</button>
+        </div>
+        <label class="check"><input type="checkbox" data-field="warn" /> Последние 10 секунд — красным</label>
+        <label class="check"><input type="checkbox" data-field="sound" /> Звуковой сигнал в конце</label>
+        <label class="range">Размер цифр <output data-scale-out>100%</output>
+          <input type="range" min="60" max="160" step="5" data-field="scale" />
+        </label>
+      </details>
+      <div class="screens">
+        <div class="screens__head">
+          <span>Экраны <b data-count>0</b></span>
+          <button class="btn btn--small" data-action="pair" type="button">Подключить экран</button>
+        </div>
+        <ul class="screens__list" data-screens></ul>
+      </div>
+    </section>
+  </template>
+
+  <dialog id="pairDialog" class="pair">
+    <p class="pair__label">Код для подключения экрана</p>
+    <div class="pair__code" id="pairCode">——————</div>
+    <p class="pair__hint">Откройте <b id="pairSite">timer.dejaswyf.com</b> на экране и введите код.<br />Код одноразовый и сгорит, когда закроете это окно.</p>
+    <p class="pair__done" id="pairDone" hidden>Экран подключён ✓</p>
+    <button class="btn btn--primary" id="pairClose" type="button">Закрыть</button>
+  </dialog>
+
+  <script type="module" src="/host.js"></script>
+</body>
+</html>

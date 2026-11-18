@@ -1,0 +1,12 @@
+{
+  "name": "remote-timer",
+  "private": true,
+  "type": "module",
+  "description": "Remote Timer: хост управляет таймерами, экраны подключаются по одноразовому коду (timer.dejaswyf.com)",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "ws": "8.23.0"
+  }
+}
